@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { backoffNote, calibrate, FOREIGN_LAG_MS, isFollowUp, nextBackoff, isRateSuspect, parseRate, parseUsage, rateOf, splitWindow, taskTok, trackForeign, windowTokens } from '../hooks/register'
+import { backoffNote, calibrate, deviceUsd, FOREIGN_LAG_MS, isFollowUp, nextBackoff, isRateSuspect, parseRate, parseUsage, rateOf, splitWindow, taskTok, trackForeign, windowTokens } from '../hooks/register'
 
 const RESET = '2030-01-01T05:00:00.000Z'
 const usage = (model: string, input: number, output: number) => ({
@@ -168,6 +168,25 @@ test("this device's window tokens add finished and running tasks, in+out apart f
     ledger: { reset: RESET, pct: 10, tasks: [{ id: 'a', sid: 's', title: 'A', at: 1, usd: 1, tokens: 1, io: 100, cache: 1000 }, { id: 'old', sid: 's', title: 'Old', at: 1, usd: 1, tokens: 5 }], live: { s2: { title: 'B', usd: 1, tokens: 1, io: 50, cache: 500, at: 900 } } },
   }
   expect(windowTokens(snap, 1_000)).toEqual({ io: 150, cache: 1500 })
+})
+
+test('a resumed task counts once: its running total replaces its finished row', () => {
+  // Task t finished at $10, a background wake-up resumed it and it now stands at $13 cumulative.
+  const snap = {
+    rate: 2,
+    samples: 4,
+    ledger: {
+      reset: RESET,
+      pct: 80,
+      tasks: [{ id: 'old', sid: 's', title: 'Old', at: 1, usd: 2, tokens: 1, io: 10, cache: 100 }, { id: 't', sid: 's', title: 'T', at: 2, usd: 10, tokens: 1, io: 100, cache: 1000 }],
+      live: { s: { id: 't', title: 'T', usd: 13, tokens: 1, io: 130, cache: 1300, at: 900 } },
+    },
+  }
+  const v = splitWindow(snap, 's', 1_000)
+  expect(v.mine).toBe(30)
+  expect(v.rows.map(r => r.id)).toEqual(['live-s', 'old'])
+  expect(windowTokens(snap, 1_000)).toEqual({ io: 140, cache: 1400 })
+  expect(deviceUsd(snap.ledger, 1_000)).toBe(15)
 })
 
 test('background wake-ups carry on the task they belong to: one row, one card, its total cost', async ($, on) => {

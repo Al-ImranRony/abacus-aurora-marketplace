@@ -150,9 +150,18 @@ export const calibrate = (cal: Cal, deltaUsd: number, reading: SessionRateLimit 
 // The window's reading can trail this device's last response; idle movement counts only once the device has been quiet this long.
 export const FOREIGN_LAG_MS = 90_000
 
+// Running entries plus finished tasks; a resumed task's running total already includes its finished row, so that row drops out.
+export const ledgerRows = (l: Ledger, now: number) => {
+  const live = Object.entries(l.live).filter(([, v]) => now - v.at < LIVE_TTL)
+  const running = new Set(live.map(([, v]) => v.id).filter(Boolean))
+  return { live, tasks: l.tasks.filter(t => !running.has(t.id)) }
+}
+
 // This device's spend in the current window, every session's finished and running tasks.
-export const deviceUsd = (l: Ledger, now: number) =>
-  l.tasks.reduce((n, t) => n + t.usd, 0) + Object.values(l.live).filter(v => now - v.at < LIVE_TTL).reduce((n, v) => n + v.usd, 0)
+export const deviceUsd = (l: Ledger, now: number) => {
+  const { live, tasks } = ledgerRows(l, now)
+  return tasks.reduce((n, t) => n + t.usd, 0) + live.reduce((n, [, v]) => n + v.usd, 0)
+}
 
 // Each poll: when the window moved but this device spent nothing (and had been quiet a while), another device or app moved it.
 export const trackForeign = (f: Foreign, reading: SessionRateLimit, usd: number, now: number): { f: Foreign; moved: number } => {
@@ -180,10 +189,10 @@ export const splitWindow = (snap: Snapshot, sid: string, now: number): WindowVie
   const expired = !Number.isNaN(ms(l.reset)) && now > ms(l.reset)
   // A window that has reset reads 0 until the next request opens a new one, not the last figure seen.
   if (expired) return { total: 0, mine: snap.rate !== undefined ? 0 : undefined, other: snap.rate !== undefined ? 0 : undefined, rows: [] }
-  const live = Object.entries(l.live).filter(([, v]) => now - v.at < LIVE_TTL)
+  const { live, tasks } = ledgerRows(l, now)
   const raw = [
     ...live.map(([k, v]) => ({ id: `live-${k}`, title: v.title, usd: v.usd, isLive: true, isHere: k === sid })),
-    ...[...l.tasks].reverse().map(t => ({ id: t.id, title: t.title, usd: t.usd, isLive: false, isHere: t.sid === sid })),
+    ...[...tasks].reverse().map(t => ({ id: t.id, title: t.title, usd: t.usd, isLive: false, isHere: t.sid === sid })),
   ]
   const total = l.pct
   if (snap.rate === undefined) return { total, rows: raw.map(r => ({ ...r, share: undefined })) }
@@ -205,7 +214,8 @@ export const splitWindow = (snap: Snapshot, sid: string, now: number): WindowVie
 export const windowTokens = (snap: Snapshot, now: number): Totals => {
   const l = snap.ledger
   if (!Number.isNaN(ms(l.reset)) && now > ms(l.reset)) return { io: 0, cache: 0 }
-  const rows = [...l.tasks, ...Object.values(l.live).filter(v => now - v.at < LIVE_TTL)]
+  const { live, tasks } = ledgerRows(l, now)
+  const rows = [...tasks, ...live.map(([, v]) => v)]
   return rows.reduce((t, r) => ({ io: t.io + (r.io ?? 0), cache: t.cache + (r.cache ?? 0) }), { io: 0, cache: 0 })
 }
 
@@ -525,7 +535,7 @@ const onStep = async ($: Dollar, u: TurnUsage | undefined) => {
   if (now - lastLiveWrite >= 2000 || !task) {
     lastLiveWrite = now
     await writeLedger($, now, usage?.rateLimits, l => {
-      if (task) l.live[sid] = { title: short(task.title, 80), usd: task.usd, tokens: task.tokens, io: task.io, cache: task.cache, at: now }
+      if (task) l.live[sid] = { id: task.id, title: short(task.title, 80), usd: task.usd, tokens: task.tokens, io: task.io, cache: task.cache, at: now }
     })
   }
   await statusLine($, await refresh($), now)

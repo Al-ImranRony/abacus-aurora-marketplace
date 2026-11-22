@@ -27,7 +27,7 @@ export type Report = {
 }
 // io = input + output tokens, cache = cache read + cache write tokens.
 export type LedgerTask = { id: string; sid: string; title: string; at: number; usd: number; tokens: number; moved?: number; io?: number; cache?: number }
-export type LedgerLive = { title: string; usd: number; tokens: number; at: number; io?: number; cache?: number }
+export type LedgerLive = { id?: string; title: string; usd: number; tokens: number; at: number; io?: number; cache?: number }
 export type Totals = { io: number; cache: number }
 export type Ledger = {
   reset?: string

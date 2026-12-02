@@ -2,12 +2,33 @@
 
 The abacus counts, the aurora celebrates. A Claude Code mod that shows where your 5-hour limit goes.
 
+![Abacus Aurora: the 5-hour bar split by device, each task's share, live tokens, a next-step pick and fireworks](../docs/aurora.gif)
+
+*An illustration rebuilt from the pane's real layout and colours. The numbers are example data.*
+
+## What you get
+
+- **One bar for the 5-hour window**, split into *this device* (blue) and *other devices* (lemon), with the reset time
+  and the weekly figure.
+- **Each task's share of the limit.** Every task on this machine in the current window, from all sessions, with its
+  share. The running one is marked ●.
+- **Live tokens in the status strip.** `task 1.42M tok · $0.74` while a task runs, then `last task …` with its share of
+  the 5-hour window.
+- **A card under each task**: its share, billed tokens, cost, duration and where the window stands now.
+- **Next step** *(off by default)*: once a task goes quiet, Haiku suggests the next prompt and the model to run it on.
+  Use **Use as prompt** or **Switch to model**.
+- **Fireworks** *(off by default)*: they go off when a real piece of work lands, like a feature built or a polish pass
+  finished. Reviews, one-line fixes and decisions don't trigger them.
+
 ## Install
 
 Needs Claude Code. No GitHub login required.
 
 ```bash
 claude plugin marketplace add Al-ImranRony/abacus-aurora-marketplace
+```
+
+```bash
 claude plugin install abacus-aurora@irony-mods
 ```
 
@@ -18,49 +39,64 @@ Start a new Claude Code session and run `/aurora` to open the pane. Inside a ses
 
 ```bash
 claude plugin marketplace update irony-mods
+```
+
+```bash
 claude plugin update abacus-aurora@irony-mods
 ```
 
-**Remove:** `claude plugin uninstall abacus-aurora@irony-mods`
+**Remove:**
 
-The 5-hour bar and the device split read your Claude subscription sign-in; an API-key account has no 5-hour window to show.
+```bash
+claude plugin uninstall abacus-aurora@irony-mods
+```
 
-**Pane** (`/aurora`): one bar for the 5-hour window, split into *this device* and *other devices*; the reset time and
-weekly figure; this device's tasks in the window (all sessions on this machine, the running one marked ●), each with its
-share; the suggested next step.
-
-**Card under each task**: the task's share of the 5-hour limit, tokens, duration, the window's split now, and the
-suggested next step with *Use as prompt* / *Switch model*.
-
-## How the split stays accurate with several devices
-
-- The window figure is the account-wide reading every API response carries, so every device shows the same total.
-- A task's share = its API-equivalent cost (the engine's own cost ledger, exact per model) × this account's
-  %-per-dollar rate. Nothing another device does enters a task's cost.
-- The rate is learned on this device: each time the window moves a full point during continuous activity, the
-  movement is divided by what this device spent meanwhile. Other devices only ever *add* movement, so those samples
-  read high; the rate is the 25th percentile of the last 20, and a gap over 10 minutes restarts the span.
-- **Several devices: fix one rate on all of them.** Each device learns its rate alone, and "other devices" is whatever its
-  own estimate leaves over, so two devices only mirror each other when they use the same rate. A light device that
-  mostly works while a busy one is running learns a rate that is too high, and overstates its own share; the pane flags
-  it ("Rate likely inflated"). Read the rate off your main device's pane (or `/aurora rate`) and run
-  `/aurora rate <n>` with that figure on every device: each device's *this device* then equals the other's
-  *other devices*. Use from claude.ai or anywhere outside Claude Code still counts as other devices.
-- Other devices = window − this device. This device is never shown above the window; if it would be, its tasks are
-  scaled down together.
-- The ledger lives in the mod's store, so every session on this machine shares it; it empties when the window resets.
-
-A task is what you asked for. When a background job or subagent finishes and wakes the session, that turn joins the
-task it belongs to (one row, one card, its total cost); only a prompt you send starts a new one. The next step and the
-milestone check wait 30s after the task goes quiet, so a burst of wake-ups asks Haiku once.
-
-Not counted as this device: the mod's own Haiku next-step calls (outside the engine's cost ledger, tiny).
+The 5-hour bar and the device split read your Claude subscription sign-in. An API-key account has no 5-hour window to
+show. The Mods pane's On/Off switch turns the mod off in every chat.
 
 ## Commands
 
-- `/aurora`: open the pane
-- `/aurora party`: fireworks now
-- `/aurora next`: recompute the last suggestion
-- `/aurora recs on|off`, `/aurora fx on|off`: toggle suggestions or celebrations
-- `/aurora rate`: show the rate in use; `/aurora rate <n>` fixes it (same figure on every device), `/aurora rate auto` learns again
-- `/aurora reset`: forget the calibration (a fixed rate stays)
+| Command | What it does |
+|---|---|
+| `/aurora` | Open the pane |
+| `/aurora recs on\|off` | Turn the next-step suggestion on or off |
+| `/aurora fx on\|off` | Turn the fireworks on or off |
+| `/aurora next` | Recompute the last suggestion |
+| `/aurora party` | Fireworks now |
+| `/aurora rate` | Show the %-per-dollar rate in use |
+| `/aurora rate <n>` | Fix the rate (use the same figure on every device) |
+| `/aurora rate auto` | Go back to learning the rate |
+| `/aurora reset` | Forget the calibration (a fixed rate stays) |
+
+## How the numbers are worked out
+
+- **The window total** is the account-wide reading. It comes from every API response and from a poll of the usage
+  endpoint every 60 s, so every device shows the same total. On 429 or 5xx the poll backs off: it honours
+  `retry-after`, otherwise waits 2, 4, 8, 16, then 30 min.
+- **A task's share** = its API-equivalent cost, from the engine's own cost ledger (exact per model), × this account's
+  %-per-dollar rate. Nothing another device does enters a task's cost.
+- **The rate is learned on this device.** Each time the window moves a full point during continuous activity, the
+  movement is divided by what this device spent meanwhile. Other devices only ever *add* movement, so those samples
+  read high. The rate is the 15th percentile of the last 20 samples, and a gap over 10 minutes restarts the span.
+- **Movement seen while this device is idle** counts as other devices'. This device's share is capped at the window
+  minus that, so the two parts never add up to more than the window.
+- **A task is what you asked for.** When a background job or subagent finishes and wakes the session, that turn joins
+  its task (one row, one card, counted once). Only a prompt you send starts a new task. The next step and the
+  milestone check wait 30 s after the task goes quiet, so a burst of wake-ups asks Haiku once.
+- The ledger lives in the mod's store, so every session on this machine shares it. It empties when the window resets.
+
+Not counted as this device: the mod's own Haiku calls. They are outside the engine's cost ledger and tiny.
+
+### Several devices: fix one rate on all of them
+
+Each device learns its rate alone, and its *other devices* figure is whatever its own estimate leaves over. Two devices
+only mirror each other when they use the same rate. A light device that mostly works while a busy one is running
+learns a rate that is too high, and the pane flags it: "Rate likely inflated".
+
+Read the rate off your main device's pane (or run `/aurora rate`), then run `/aurora rate <n>` with that figure on
+every device. Each device's *this device* then equals the other's *other devices*. Use from claude.ai, or anywhere
+outside Claude Code, still counts as other devices.
+
+## License
+
+MIT

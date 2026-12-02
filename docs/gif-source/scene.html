@@ -1,0 +1,103 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 640px; height: 700px; background: #262624; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; color: #e8e6e1; overflow: hidden; }
+  .pane { position: absolute; inset: 14px 14px 52px 14px; background: #1f1e1c; border: 1px solid #3a3936; border-radius: 12px; overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #33322f; font-weight: 600; font-size: 13px; color: #cfccc5; }
+  .head .x { margin-left: auto; color: #77746d; font-weight: 400; }
+  .body { padding: 14px 18px; display: flex; flex-direction: column; gap: 16px; }
+  .dim { color: #9a968e; }
+  b { font-weight: 650; }
+  .row { display: flex; justify-content: space-between; }
+  .bar { height: 8px; border-radius: 4px; background: #8883; display: flex; overflow: hidden; margin: 6px 0 4px; }
+  .bar i { display: block; height: 100%; }
+  .legend { display: flex; gap: 18px; }
+  .dot { font-size: 12px; }
+  .task { display: flex; gap: 6px; white-space: nowrap; }
+  .task .live { color: #4cc9f0; width: 14px; display: inline-block; }
+  .mine { color: #3d9be0; font-weight: 650; }
+  .btns { display: flex; gap: 8px; margin-top: 6px; }
+  .btn { border: 1px solid #45433f; background: #2c2b28; border-radius: 7px; padding: 3px 10px; font-size: 12.5px; color: #dedad2; }
+  .party { border: 1.5px solid #f72585; border-radius: 10px; overflow: hidden; }
+  .party svg { display: block; width: 100%; height: 150px; background: #15141a; }
+  .party .t { padding: 6px 10px; color: #ffd166; font-weight: 700; text-align: center; }
+  .strip { position: absolute; left: 14px; right: 14px; bottom: 12px; height: 28px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #1f1e1c; border: 1px solid #3a3936; border-radius: 8px; font-size: 12.5px; color: #b9b5ad; }
+  .hidden { display: none !important; }
+</style></head>
+<body>
+<div class="pane">
+  <div class="head">🧮 Abacus Aurora <span class="x">✕</span></div>
+  <div class="body">
+    <div id="party" class="party hidden"><div id="fx"></div><div class="t">🎆 ✨ Dark mode shipped ✨ 🎆</div></div>
+
+    <div>
+      <div class="row"><b>5-hour limit&nbsp; <span id="total"></span></b><span class="dim">resets 16:40</span></div>
+      <div class="bar"><i id="bm" style="background:#0077be"></i><i id="bo" style="background:#fff44f"></i></div>
+      <div class="legend">
+        <span><span class="dot" style="color:#0077be">● </span><span class="dim">This device </span><b id="mine"></b></span>
+        <span><span class="dot" style="color:#fff44f">● </span><span class="dim">Other devices </span><b id="other"></b></span>
+      </div>
+      <div class="dim">Rate 0.438 %/$ (learned, 20 samples) · Weekly 31%</div>
+    </div>
+
+    <div>
+      <b>Tokens</b>
+      <div><span class="dim">This session&nbsp; </span><b id="sess"></b><span class="dim" id="sessd"></span></div>
+      <div><span class="dim">This device, 5h&nbsp; </span><b id="dev"></b><span class="dim"> tok billed</span></div>
+    </div>
+
+    <div>
+      <b>This device · 4 tasks</b>
+      <div class="task"><span class="live" id="liveDot">●</span>Add dark mode to Settings <span class="mine" id="share"></span></div>
+      <div class="task"><span class="live"></span>Fix crash on photo import <span class="mine">4.1%</span></div>
+      <div class="task"><span class="live"></span>Review the onboarding copy <span class="mine">1.9%</span><span class="dim"> · other session</span></div>
+      <div class="task"><span class="live"></span>Localize the paywall <span class="mine">2.6%</span></div>
+    </div>
+
+    <div id="thinking" class="dim hidden">➜ Thinking about the next step…</div>
+    <div id="next" class="hidden">
+      <div><b style="color:#ffd166">➜ </b>Add a UI test for the dark-mode toggle<span class="dim"> · Sonnet 5.5, medium</span></div>
+      <div class="btns"><span class="btn">Use as prompt</span><span class="btn">Switch to Sonnet 5.5</span></div>
+    </div>
+  </div>
+</div>
+<div class="strip"><span>🧮</span><span id="strip"></span></div>
+
+<script src="fireworks.js"></script>
+<script>
+  const $ = id => document.getElementById(id)
+  const pct = n => (n < 10 ? n.toFixed(1) : n.toFixed(1)) + '%'
+  const tok = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : Math.round(n / 1e3) + 'K'
+  const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k))
+  $('fx').innerHTML = fireworks(4242, 600, 150, 10, 'indefinite')
+  const svg = $('fx').querySelector('svg')
+  svg.setAttribute('width', '100%'); svg.setAttribute('height', '150')
+  svg.pauseAnimations()
+  const OTHER = 28.8, RUN_END = 5
+  window.setT = t => {
+    const k = t / RUN_END
+    const share = lerp(0.8, 3.6, k)
+    const mine = 8.6 + share
+    $('share').textContent = pct(share)
+    $('mine').textContent = pct(mine)
+    $('other').textContent = pct(OTHER)
+    $('total').textContent = Math.round(mine + OTHER) + '%'
+    $('bm').style.width = mine + '%'
+    $('bo').style.width = OTHER + '%'
+    const sess = lerp(120e3, 1.42e6, k), usd = lerp(0.06, 0.74, k)
+    $('sess').textContent = tok(sess)
+    $('sessd').textContent = ` tok billed · $${usd.toFixed(2)} (in+out ${tok(sess * 0.04)} · cache ${tok(sess * 0.96)})`
+    $('dev').textContent = tok(lerp(9.1e6, 10.4e6, k))
+    const running = t < RUN_END
+    $('liveDot').style.visibility = running ? 'visible' : 'hidden'
+    $('strip').textContent = running ? `task ${tok(sess)} tok · $${usd.toFixed(2)}` : `last task ${tok(sess)} tok · $${usd.toFixed(2)} · ${pct(share)} of 5h`
+    $('thinking').classList.toggle('hidden', !(t >= RUN_END && t < 6.4))
+    $('next').classList.toggle('hidden', t < 6.4)
+    const party = t >= 7.6
+    $('party').classList.toggle('hidden', !party)
+    if (party) svg.setCurrentTime(t - 7.6)
+  }
+  setT(0)
+</script>
+</body></html>
